@@ -1,0 +1,60 @@
+name: NSE Telegram Updates
+
+on:
+  schedule:
+    # 09:30 IST (UTC+5:30) = 04:00 UTC, Monday-Friday
+    - cron: '0 4 * * 1-5'
+    # 16:00 IST (UTC+5:30) = 10:30 UTC, Monday-Friday
+    - cron: '30 10 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      category:
+        description: NSE category for gainers/losers
+        type: choice
+        default: NIFTY
+        options:
+          - NIFTY
+          - BANKNIFTY
+          - NIFTYNEXT50
+          - SecGtr20
+          - SecLwr20
+          - FOSec
+          - allSec
+      top:
+        description: Number of rows per section
+        type: string
+        default: '5'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nse-telegram-updates
+  cancel-in-progress: false
+
+jobs:
+  send-updates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Fetch NSE data and send Telegram updates
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          CATEGORY: ${{ inputs.category || 'NIFTY' }}
+          TOP: ${{ inputs.top || '5' }}
+        run: python server.py --category "$CATEGORY" --top "$TOP"
